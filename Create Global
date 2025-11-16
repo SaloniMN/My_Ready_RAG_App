@@ -1,0 +1,49 @@
+# Create global RAG instance
+import os
+import io
+from typing import List
+
+from fastapi import FastAPI, Request, UploadFile, File, Form
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from rag_pdf import RAG   # your custom RAG class
+
+HF_TOKEN = os.environ.get("HF_TOKEN")
+if not HF_TOKEN:
+print("Warning: HF_TOKEN not found in environment. Set it in Replit Secrets for full functionality.")
+
+
+rag = RAG(hf_token=HF_TOKEN)
+
+
+@app.get('/', response_class=HTMLResponse)
+async def index(request: Request):
+return templates.TemplateResponse('index.html', {"request": request})
+
+
+@app.post('/upload')
+async def upload(files: List[UploadFile] = File(...)):
+# Read uploaded files and add to RAG
+uploaded = []
+for f in files:
+content = await f.read()
+uploaded.append((f.filename, io.BytesIO(content)))
+# rag.add_pdfs expects file-like objects with .read or paths; adapt
+rag.add_pdfs_filelikes(uploaded)
+return {"status": "ok", "message": "Vectorstore created"}
+
+
+@app.post('/ask')
+async def ask(question: str = Form(...)):
+if not rag.has_embeddings():
+return {"error": "No vectorstore found. Upload PDFs first and click Create Vectorstore."}
+answer, sources = rag.answer(question)
+return {"answer": answer, "sources": sources}
+
+
+if __name__ == '__main__':
+import uvicorn
+uvicorn.run(app, host='0.0.0.0', port=int(os.environ.get('PORT', 8000)))
+```

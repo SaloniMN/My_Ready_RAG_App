@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RAG HuggingFace PDF Q & A Chatbot</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <div class="container">
+      <aside class="sidebar">
+        <h2>Upload PDF Files</h2>
+        <form id="upload-form" enctype="multipart/form-data">
+          <input type="file" id="pdfs" name="files" accept="application/pdf" multiple>
+          <button type="button" id="create-btn">Create Vectorstore</button>
+        </form>
+        <div id="upload-status"></div>
+      </aside>
+
+      <main class="main">
+        <header>
+          <h1>📘 RAG HuggingFace PDF Q & A Chatbot</h1>
+          <p class="subtitle">Ask a Question from the PDF Files</p>
+        </header>
+
+        <section class="qa">
+          <input type="text" id="question" placeholder="Enter your question:" />
+          <button id="ask-btn">Ask</button>
+          <h3>Reply:</h3>
+          <div id="reply"></div>
+          <div id="sources"></div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const createBtn = document.getElementById('create-btn')
+      const askBtn = document.getElementById('ask-btn')
+      const uploadStatus = document.getElementById('upload-status')
+      const replyDiv = document.getElementById('reply')
+      const sourcesDiv = document.getElementById('sources')
+
+      createBtn.addEventListener('click', async () => {
+        const files = document.getElementById('pdfs').files
+        if (!files.length) {
+          uploadStatus.innerText = 'Please choose PDF files first.'
+          return
+        }
+        const form = new FormData()
+        for (let f of files) form.append('files', f)
+        uploadStatus.innerText = 'Uploading and building vectorstore...'
+        const resp = await fetch('/upload', { method: 'POST', body: form })
+        const data = await resp.json()
+        if (data.status === 'ok') {
+          uploadStatus.innerText = 'Vectorstore created — you can now ask questions.'
+        } else {
+          uploadStatus.innerText = 'Error: ' + JSON.stringify(data)
+        }
+      })
+
+      askBtn.addEventListener('click', async () => {
+        const q = document.getElementById('question').value
+        if (!q) return alert('Please type a question')
+        replyDiv.innerText = 'Thinking...'
+        sourcesDiv.innerText = ''
+        const form = new FormData()
+        form.append('question', q)
+        const resp = await fetch('/ask', { method: 'POST', body: form })
+        const res = await resp.json()
+        if (res.error) {
+          replyDiv.innerText = res.error
+          return
+        }
+        replyDiv.innerText = res.answer
+        if (res.sources) {
+          sourcesDiv.innerHTML = '<h4>Source snippets used:</h4>' + res.sources.map((s,i) => `<p><strong>Snippet ${i+1}:</strong> ${s.substring(0,800)}${s.length>800?'...':''}</p>`).join('')
+        }
+      })
+    </script>
+  </body>
+</html>
